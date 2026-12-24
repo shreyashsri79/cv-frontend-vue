@@ -331,6 +331,43 @@ endmodule`;
         }
     });
 
+    test.each([
+        ['Lt', 4, 4, -1, 1, 1], ['Lt', 4, 4, -2, -1, 1], ['Lt', 4, 4, 7, -8, 0],
+        ['Gt', 4, 4, -1, 1, 0], ['Gt', 4, 4, -1, -2, 1], ['Gt', 4, 4, 7, -8, 1],
+        ['Le', 4, 4, -1, 1, 1], ['Le', 4, 4, -3, -3, 1], ['Le', 4, 4, 7, -8, 0],
+        ['Ge', 4, 4, -1, 1, 0], ['Ge', 4, 4, -3, -3, 1], ['Ge', 4, 4, 7, -8, 1],
+        // The narrower operand has to be sign-extended.
+        ['Lt', 4, 2, -5, -1, 1], ['Gt', 2, 4, -1, -5, 1],
+    ])('imported signed %s gate (%i and %i bits) compares %i and %i', (type, in1, in2, a, b, expected) => {
+        const previousScope = global.globalScope;
+        const scope = new Scope('SignedComparison');
+        scopeList[scope.id] = scope;
+        global.globalScope = scope;
+
+        try {
+            YosysJSON2CV({
+                devices: {
+                    a: { type: 'Input', net: 'a', bits: in1 },
+                    b: { type: 'Input', net: 'b', bits: in2 },
+                    gate: { type, bits: { in1, in2, out: 1 }, signed: { in1: true, in2: true } },
+                    out: { type: 'Output', net: 'out', bits: 1 },
+                },
+                connectors: [
+                    { from: { id: 'a', port: 'out' }, to: { id: 'gate', port: 'in1' } },
+                    { from: { id: 'b', port: 'out' }, to: { id: 'gate', port: 'in2' } },
+                    { from: { id: 'gate', port: 'out' }, to: { id: 'out', port: 'in' } },
+                ],
+            }, scope, 'comparison', {}, true);
+            scope.Input[0].state = a & (2 ** in1 - 1);
+            scope.Input[1].state = b & (2 ** in2 - 1);
+            play(scope, true);
+            expect(scope.Output[0].inp1.value).toBe(expected);
+        } finally {
+            global.globalScope = previousScope;
+            delete scopeList[scope.id];
+        }
+    });
+
     test('skips elements whose outputs are not connected', () => {
         const a = new Input(0, 0, globalScope, 'RIGHT', 1);
         const b = new Input(0, 50, globalScope, 'RIGHT', 1);
