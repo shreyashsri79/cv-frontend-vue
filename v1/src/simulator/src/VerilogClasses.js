@@ -616,7 +616,6 @@ class verilogMathGate extends verilogBinaryGate {
             this.in2BitWidth = deviceJSON['bits']['in2']
         }
 
-        // Verilog compares as signed only when both operands are signed.
         const signed = deviceJSON['signed']
         if (isComparison && signed?.in1 && signed?.in2) {
             this.connectSignedOperands()
@@ -699,16 +698,10 @@ class verilogMathGate extends verilogBinaryGate {
         this.input = [this.in1Splitter.outputs[0], this.in2Splitter.outputs[0]]
     }
 
-    /**
-     * The ALU only compares unsigned values. Swapping the sign bits of the two
-     * operands makes that comparison give the signed result: a negative operand
-     * hands its 1 to the other side, so it becomes the smaller one.
-     */
     connectSignedOperands() {
         const makeSplitter = (bitWidth, split) =>
             new Splitter(0, 0, undefined, undefined, bitWidth, split)
 
-        // Separate each operand into its lower bits and its sign bit.
         const separate = (width) =>
             makeSplitter(width, width > 1 ? [width - 1, 1] : [1])
         this.in1Sign = separate(this.in1BitWidth)
@@ -716,8 +709,6 @@ class verilogMathGate extends verilogBinaryGate {
         const sign1 = this.in1Sign.outputs.at(-1)
         const sign2 = this.in2Sign.outputs.at(-1)
 
-        // Rebuild an operand at the full width: lower bits, its own sign bit
-        // repeated as sign extension, then the other operand's sign bit on top.
         const rebuild = (source, width, ownSign, otherSign) => {
             const lowBits = width > 1 ? [width - 1] : []
             const extension = Array(this.bitWidth - width).fill(1)
